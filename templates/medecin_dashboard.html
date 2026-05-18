@@ -1,0 +1,280 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="dashboard-header">
+    <div>
+        <h2 style="margin:0;">Tableau de Bord Médecin</h2>
+        <p class="text-muted" style="margin:5px 0 0;">Gestion de la clinique "CS la Persévérance"</p>
+    </div>
+    <div>
+        <button id="btnNouvelleOrdonnance" class="btn-green" style="width: auto; margin-right: 10px;">Nouvelle Ordonnance</button>
+        <button id="btnNouveauMedicament" class="btn-green" style="background-color: #007bff; width: auto; margin-right: 10px;">Ajouter Médicament</button>
+        <a href="{{ url_for('medecin_logout') }}" class="btn-green" style="background-color: #dc3545; width: auto;">Déconnexion</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <h3>Rendez-vous Aujourd'hui</h3>
+        <p class="value">{{ rdv_aujourdhui }}</p>
+    </div>
+    <div class="stat-card">
+        <h3>Rendez-vous Demain</h3>
+        <p class="value">{{ rdv_demain }}</p>
+    </div>
+    <div class="stat-card">
+        <h3>Solde en Caisse</h3>
+        <p class="value">{{ solde }} FCFA</p>
+    </div>
+</div>
+
+<div class="table-container">
+    <h3 style="margin-top:0;">Patients Enregistrés</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nom</th>
+                <th>Prénom</th>
+                <th>Âge</th>
+                <th>Résidence</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for patient in patients %}
+            <tr>
+                <td>{{ patient.id }}</td>
+                <td>{{ patient.nom }}</td>
+                <td>{{ patient.prenom }}</td>
+                <td>{{ patient.age }} ans</td>
+                <td>{{ patient.residence }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" style="text-align: center;">Aucun patient enregistré.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="table-container">
+    <h3 style="margin-top:0;">Médicaments en Stock</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Nom du médicament</th>
+                <th>Quantité en stock</th>
+                <th>Prix unitaire (FCFA)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for med in medicaments %}
+            <tr>
+                <td>{{ med.id }}</td>
+                <td>{{ med.nom }}</td>
+                <td style="{% if med.quantite_stock < 20 %}color:red;font-weight:bold;{% endif %}">{{ med.quantite_stock }}</td>
+                <td>{{ med.prix }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="table-container">
+    <h3 style="margin-top:0;">Ordonnances Enregistrées</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>N°</th>
+                <th>Patient</th>
+                <th>Date</th>
+                <th>Montant Total (FCFA)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for ord in ordonnances %}
+            <tr>
+                <td>ORD-{{ ord.id }}</td>
+                <td>{{ ord.nom }} {{ ord.prenom }}</td>
+                <td>{{ ord.date }}</td>
+                <td>{{ ord.total_prix }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" style="text-align: center;">Aucune ordonnance enregistrée.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Modal Nouvelle Ordonnance -->
+<div id="modalOrdonnance" class="modal">
+    <div class="modal-content">
+        <span class="close">&times;</span>
+        <h2>Enregistrer une ordonnance</h2>
+        <form id="formOrdonnance">
+            <div class="form-group">
+                <label for="patient_id">Patient :</label>
+                <select id="patient_id" class="form-control" required>
+                    <option value="">Sélectionner un patient</option>
+                    {% for patient in patients %}
+                    <option value="{{ patient.id }}">{{ patient.nom }} {{ patient.prenom }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label>Médicaments prescrits :</label>
+                <div id="medicaments-container">
+                    <div class="med-row">
+                        <select class="form-control med-select" required>
+                            <option value="">Sélectionner un médicament</option>
+                            {% for med in medicaments %}
+                            <option value="{{ med.id }}">{{ med.nom }} ({{ med.prix }} FCFA) - Stock: {{ med.quantite_stock }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="number" class="form-control med-qte" placeholder="Qté" min="1" required>
+                    </div>
+                </div>
+                <button type="button" id="btnAjouterMed" class="btn-green" style="background-color: #6c757d; margin-top: 10px; padding: 5px 15px;">+ Ajouter un médicament</button>
+            </div>
+            
+            <button type="submit" class="btn-green" style="margin-top: 20px;">Enregistrer l'ordonnance</button>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Nouveau Médicament -->
+<div id="modalMedicament" class="modal">
+    <div class="modal-content">
+        <span class="close-med" style="color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer;">&times;</span>
+        <h2>Ajouter un Médicament</h2>
+        <form id="formMedicament">
+            <div class="form-group">
+                <label for="med_nom">Nom du médicament :</label>
+                <input type="text" id="med_nom" class="form-control" required>
+            </div>
+            <div class="form-group">
+                <label for="med_quantite">Quantité en stock :</label>
+                <input type="number" id="med_quantite" class="form-control" min="0" required>
+            </div>
+            <div class="form-group">
+                <label for="med_prix">Prix unitaire (FCFA) :</label>
+                <input type="number" id="med_prix" class="form-control" min="0" step="0.01" required>
+            </div>
+            <button type="submit" class="btn-green" style="margin-top: 20px;">Ajouter</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Logique du Modal Ordonnance
+    var modalOrdonnance = document.getElementById("modalOrdonnance");
+    var btnOrdonnance = document.getElementById("btnNouvelleOrdonnance");
+    var spanOrdonnance = document.getElementsByClassName("close")[0];
+
+    btnOrdonnance.onclick = function() { modalOrdonnance.style.display = "block"; }
+    spanOrdonnance.onclick = function() { modalOrdonnance.style.display = "none"; }
+
+    // Logique du Modal Médicament
+    var modalMedicament = document.getElementById("modalMedicament");
+    var btnMedicament = document.getElementById("btnNouveauMedicament");
+    var spanMedicament = document.getElementsByClassName("close-med")[0];
+
+    btnMedicament.onclick = function() { modalMedicament.style.display = "block"; }
+    spanMedicament.onclick = function() { modalMedicament.style.display = "none"; }
+
+    window.onclick = function(event) { 
+        if (event.target == modalOrdonnance) { modalOrdonnance.style.display = "none"; }
+        if (event.target == modalMedicament) { modalMedicament.style.display = "none"; }
+    }
+
+    // Ajouter une ligne de médicament
+    document.getElementById("btnAjouterMed").onclick = function() {
+        var container = document.getElementById("medicaments-container");
+        var firstRow = container.querySelector(".med-row");
+        var newRow = firstRow.cloneNode(true);
+        newRow.querySelector(".med-qte").value = "";
+        container.appendChild(newRow);
+    };
+
+    // Soumission du formulaire en AJAX
+    document.getElementById("formOrdonnance").onsubmit = function(e) {
+        e.preventDefault();
+        
+        var patient_id = document.getElementById("patient_id").value;
+        var medicaments = [];
+        
+        var rows = document.querySelectorAll(".med-row");
+        rows.forEach(function(row) {
+            var med_id = row.querySelector(".med-select").value;
+            var qte = row.querySelector(".med-qte").value;
+            if (med_id && qte) {
+                medicaments.push({id: med_id, quantite: qte});
+            }
+        });
+        
+        if (medicaments.length === 0) {
+            alert("Veuillez ajouter au moins un médicament.");
+            return;
+        }
+
+        fetch("{{ url_for('creer_ordonnance') }}", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                patient_id: patient_id,
+                medicaments: medicaments
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert("Ordonnance enregistrée avec succès !");
+                window.location.reload();
+            } else {
+                alert("Erreur : " + data.message);
+            }
+        })
+        .catch((error) => {
+            console.error('Error:', error);
+            alert("Une erreur s'est produite.");
+        });
+    };
+
+    // Soumission du formulaire d'ajout de médicament
+    document.getElementById("formMedicament").onsubmit = function(e) {
+        e.preventDefault();
+        
+        var nom = document.getElementById("med_nom").value;
+        var quantite = document.getElementById("med_quantite").value;
+        var prix = document.getElementById("med_prix").value;
+
+        fetch("/api/medicament", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                nom: nom,
+                quantite: quantite,
+                prix: prix
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert("Médicament ajouté avec succès !");
+                window.location.reload();
+            } else {
+                alert("Erreur : " + data.message);
+            }
+        })
+        .catch((error) => {
+            console.error('Error:', error);
+            alert("Une erreur s'est produite.");
+        });
+    };
+</script>
+{% endblock %}
